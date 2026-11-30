@@ -3172,17 +3172,18 @@ Example:
 
 00:00:03.003000000 -> 3003
 00:00:03.00370000 -> 3004"
-  (unless (string-match "\\([0-9]\\{2\\}\\):\\([0-9]\\{2\\}\\):\\([0-9]\\{2\\}\\)\\.\\([0-9]+\\)" duration)
-    (error "The duration is not well formatted."))
-  (let ((hour (match-string 1 duration))
-        (minute (match-string 2 duration))
-        (seconds (match-string 3 duration))
-        (milliseconds (match-string 4 duration)))
-    (+
-     (* (string-to-number hour) 3600000)
-     (* (string-to-number minute) 60000)
-     (* (string-to-number seconds) 1000)
-     (* (string-to-number (concat "0." milliseconds)) 1000))))
+  (when duration
+    (unless (string-match "\\([0-9]\\{2\\}\\):\\([0-9]\\{2\\}\\):\\([0-9]\\{2\\}\\)\\.\\([0-9]+\\)" duration)
+      (error "The duration is not well formatted."))
+    (let ((hour (match-string 1 duration))
+          (minute (match-string 2 duration))
+          (seconds (match-string 3 duration))
+          (milliseconds (match-string 4 duration)))
+      (+
+       (* (string-to-number hour) 3600000)
+       (* (string-to-number minute) 60000)
+       (* (string-to-number seconds) 1000)
+       (* (string-to-number (concat "0." milliseconds)) 1000)))))
 
 (defun subed-ffprobe-duration-ms (filename)
   "Use ffprobe to get duration of audio stream in milliseconds of FILENAME."
