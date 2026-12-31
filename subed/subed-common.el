@@ -1970,7 +1970,7 @@ position of the point."
 Can be added to `subed-subtitle-split-hook'."
   (save-excursion
     (subed-backward-subtitle-text)
-    (when (looking-at "\\(\\[.+\\]: \\)")
+    (when (looking-at "\\([\\[(].+\\(?:\\]:\\|)\\) \\)")
       (let ((tag (match-string 0)))
         (subed-forward-subtitle-text)
         (insert tag)))))
@@ -2088,12 +2088,12 @@ If LIST is specified, work on that list instead."
     (if (derived-mode-p 'subed-mode)
         (subed-for-each-subtitle (or beg (point-min)) (or end (point-max)) nil
           (subed-jump-to-subtitle-text)
-          (when (looking-at "\\[\\(.+?\\)\\]: ")
+          (when (looking-at "[\\[(]\\(.+?\\)\\(?:\\]:\\|)\\) ")
             (if (string= last-speaker (match-string 1))
                 (replace-match "")
               (setq last-speaker (match-string 1)))))
       (goto-char (or beg (point-min)))
-      (while (re-search-forward "^\\[\\(.+?\\)\\]: " end t)
+      (while (re-search-forward "[\\[(]\\(.+?\\)\\(?:\\]:\\|)\\)" end t)
         (if (string= last-speaker (match-string 1))
             (replace-match "")
           (setq last-speaker (match-string 1)))))))
@@ -2104,7 +2104,7 @@ If LIST is specified, work on that list instead."
 Can be added to `subed-subtitle-merged-hook'."
   (save-excursion
     (let ((text (subed-subtitle-text)))
-      (when (string-match "^\\(\\[.+?\\]: \\)\\(.+\\)" text)
+      (when (string-match "^\\(\\[.+?\\]: \\|(.+?) \\)\\(.+\\)" text)
         (subed-set-subtitle-text
          (concat (match-string 1 text)
                  (replace-regexp-in-string

@@ -2829,23 +2829,41 @@ This is another.
 				 (subed-backward-subtitle-time-start)
 				 (expect (subed-subtitle-msecs-stop) :to-equal 63061)
 				 (expect (subed-subtitle-text) :to-equal "Foo."))))
-    (it "copies the speaker tag."
-      (with-temp-srt-buffer
-       (subed-append-subtitle-list
-        '((1 1000 2000 "[Alice]: This is a test.")
-          (2 3000 4000 "[Bob]: This is another subtitle.")))
-       (re-search-backward "test")
-       (let ((subed-subtitle-split-hook '(subed-copy-speaker-tag-after-splitting))
-             (subed-mpv-playback-position 1500)
-             (subed-subtitle-spacing 1))
-         (subed-split-subtitle)
-         (subed-regenerate-ids)
-         (expect
-          (subed-subtitle-list)
-          :to-equal
-          '((1 1000 1500 "[Alice]: This is a" nil)
-            (2 1501 2000 "[Alice]: test." nil)
-            (3 3000 4000 "[Bob]: This is another subtitle." nil)))))))
+    (describe "copying the speaker tag"
+      (it "works with [speaker ..]: from WhisperX."
+        (with-temp-srt-buffer
+         (subed-append-subtitle-list
+          '((1 1000 2000 "[Alice]: This is a test.")
+            (2 3000 4000 "[Bob]: This is another subtitle.")))
+         (re-search-backward "test")
+         (let ((subed-subtitle-split-hook '(subed-copy-speaker-tag-after-splitting))
+               (subed-mpv-playback-position 1500)
+               (subed-subtitle-spacing 1))
+           (subed-split-subtitle)
+           (subed-regenerate-ids)
+           (expect
+            (subed-subtitle-list)
+            :to-equal
+            '((1 1000 1500 "[Alice]: This is a" nil)
+              (2 1501 2000 "[Alice]: test." nil)
+              (3 3000 4000 "[Bob]: This is another subtitle." nil))))))
+      (it "works with (speaker ..) from CrispASR."
+        (with-temp-srt-buffer
+         (subed-append-subtitle-list
+          '((1 1000 2000 "(speaker 0) This is a test.")
+            (2 3000 4000 "(speaker 1) This is another subtitle.")))
+         (re-search-backward "test")
+         (let ((subed-subtitle-split-hook '(subed-copy-speaker-tag-after-splitting))
+               (subed-mpv-playback-position 1500)
+               (subed-subtitle-spacing 1))
+           (subed-split-subtitle)
+           (subed-regenerate-ids)
+           (expect
+            (subed-subtitle-list)
+            :to-equal
+            '((1 1000 1500 "(speaker 0) This is a" nil)
+              (2 1501 2000 "(speaker 0) test." nil)
+              (3 3000 4000 "(speaker 1) This is another subtitle." nil))))))))
 
   (describe "Scaling subtitles"
     (it "without providing beginning and end."
@@ -3780,66 +3798,128 @@ Baz.
 ")))))
   (describe "Merging a subtitle with the next one"
     (describe "when there are speaker tags"
-      (it "removes duplicates."
-        (with-temp-srt-buffer
-         (subed-append-subtitle-list
-          '((1 1000 1500 "[Alice]: This is a" nil)
-            (2 1501 2000 "[Alice]: test." nil)
-            (3 3000 4000 "[Bob]: This is another subtitle." nil)))
-         (goto-char (point-min))
-         (let ((subed-subtitle-merged-hook '(subed-remove-duplicate-speaker-tag-after-merging)))
-           (subed-merge-with-next)
-           (subed-regenerate-ids)
-           (expect
-            (subed-subtitle-list)
-            :to-equal
-            '((1 1000 2000 "[Alice]: This is a test." nil)
-              (2 3000 4000 "[Bob]: This is another subtitle." nil))))))
-      (it "works going backwards."
-        (with-temp-srt-buffer
-         (subed-append-subtitle-list
-          '((1 1000 1500 "[Alice]: This is a" nil)
-            (2 1501 2000 "[Alice]: test." nil)
-            (3 3000 4000 "[Bob]: This is another subtitle." nil)))
-         (let ((subed-subtitle-merged-hook '(subed-remove-duplicate-speaker-tag-after-merging)))
-           (re-search-backward "test")
-           (subed-merge-with-previous)
-           (subed-regenerate-ids)
-           (expect
-            (subed-subtitle-list)
-            :to-equal
-            '((1 1000 2000 "[Alice]: This is a test." nil)
-              (2 3000 4000 "[Bob]: This is another subtitle." nil))))))
-      (it "keeps different ones."
-        (with-temp-srt-buffer
-         (subed-append-subtitle-list
-          '((1 1000 1500 "[Alice]: This is a" nil)
-            (2 1501 2000 "[Alice]: test." nil)
-            (3 3000 4000 "[Bob]: This is another subtitle." nil)))
-         (let ((subed-subtitle-merged-hook '(subed-remove-duplicate-speaker-tag-after-merging)))
-           (re-search-backward "test")
-           (subed-merge-with-next)
-           (subed-regenerate-ids)
-           (expect
-            (subed-subtitle-list)
-            :to-equal
+      (describe "specified by [Speaker]: "
+        (it "removes duplicates."
+          (with-temp-srt-buffer
+           (subed-append-subtitle-list
             '((1 1000 1500 "[Alice]: This is a" nil)
-              (2 1501 4000 "[Alice]: test. [Bob]: This is another subtitle." nil))))))
-      (it "doesn't do anything when merging into a subtitle that doesn't have a speaker tag."
-        (with-temp-srt-buffer
-         (subed-append-subtitle-list
-          '((1 1000 1500 "[Alice]: This is a" nil)
-            (2 1501 2000 "[Alice]: test." nil)
-            (3 3000 4000 "This is another subtitle." nil)))
-         (let ((subed-subtitle-merged-hook '(subed-remove-duplicate-speaker-tag-after-merging)))
-           (re-search-backward "test")
-           (subed-merge-with-next)
-           (subed-regenerate-ids)
-           (expect
-            (subed-subtitle-list)
-            :to-equal
+              (2 1501 2000 "[Alice]: test." nil)
+              (3 3000 4000 "[Bob]: This is another subtitle." nil)))
+           (goto-char (point-min))
+           (let ((subed-subtitle-merged-hook '(subed-remove-duplicate-speaker-tag-after-merging)))
+             (subed-merge-with-next)
+             (subed-regenerate-ids)
+             (expect
+              (subed-subtitle-list)
+              :to-equal
+              '((1 1000 2000 "[Alice]: This is a test." nil)
+                (2 3000 4000 "[Bob]: This is another subtitle." nil))))))
+        (it "works going backwards."
+          (with-temp-srt-buffer
+           (subed-append-subtitle-list
             '((1 1000 1500 "[Alice]: This is a" nil)
-              (2 1501 4000 "[Alice]: test. This is another subtitle." nil))))))))
+              (2 1501 2000 "[Alice]: test." nil)
+              (3 3000 4000 "[Bob]: This is another subtitle." nil)))
+           (let ((subed-subtitle-merged-hook '(subed-remove-duplicate-speaker-tag-after-merging)))
+             (re-search-backward "test")
+             (subed-merge-with-previous)
+             (subed-regenerate-ids)
+             (expect
+              (subed-subtitle-list)
+              :to-equal
+              '((1 1000 2000 "[Alice]: This is a test." nil)
+                (2 3000 4000 "[Bob]: This is another subtitle." nil))))))
+        (it "keeps different ones."
+          (with-temp-srt-buffer
+           (subed-append-subtitle-list
+            '((1 1000 1500 "[Alice]: This is a" nil)
+              (2 1501 2000 "[Alice]: test." nil)
+              (3 3000 4000 "[Bob]: This is another subtitle." nil)))
+           (let ((subed-subtitle-merged-hook '(subed-remove-duplicate-speaker-tag-after-merging)))
+             (re-search-backward "test")
+             (subed-merge-with-next)
+             (subed-regenerate-ids)
+             (expect
+              (subed-subtitle-list)
+              :to-equal
+              '((1 1000 1500 "[Alice]: This is a" nil)
+                (2 1501 4000 "[Alice]: test. [Bob]: This is another subtitle." nil))))))
+        (it "doesn't do anything when merging into a subtitle that doesn't have a speaker tag."
+          (with-temp-srt-buffer
+           (subed-append-subtitle-list
+            '((1 1000 1500 "[Alice]: This is a" nil)
+              (2 1501 2000 "[Alice]: test." nil)
+              (3 3000 4000 "This is another subtitle." nil)))
+           (let ((subed-subtitle-merged-hook '(subed-remove-duplicate-speaker-tag-after-merging)))
+             (re-search-backward "test")
+             (subed-merge-with-next)
+             (subed-regenerate-ids)
+             (expect
+              (subed-subtitle-list)
+              :to-equal
+              '((1 1000 1500 "[Alice]: This is a" nil)
+                (2 1501 4000 "[Alice]: test. This is another subtitle." nil)))))))
+      (describe "specified by (Speaker) "
+        (it "removes duplicates."
+          (with-temp-srt-buffer
+           (subed-append-subtitle-list
+            '((1 1000 1500 "(Alice) This is a" nil)
+              (2 1501 2000 "(Alice) test." nil)
+              (3 3000 4000 "(Bob) This is another subtitle." nil)))
+           (goto-char (point-min))
+           (let ((subed-subtitle-merged-hook '(subed-remove-duplicate-speaker-tag-after-merging)))
+             (subed-merge-with-next)
+             (subed-regenerate-ids)
+             (expect
+              (subed-subtitle-list)
+              :to-equal
+              '((1 1000 2000 "(Alice) This is a test." nil)
+                (2 3000 4000 "(Bob) This is another subtitle." nil))))))
+        (it "works going backwards."
+          (with-temp-srt-buffer
+           (subed-append-subtitle-list
+            '((1 1000 1500 "(Alice) This is a" nil)
+              (2 1501 2000 "(Alice) test." nil)
+              (3 3000 4000 "(Bob) This is another subtitle." nil)))
+           (let ((subed-subtitle-merged-hook '(subed-remove-duplicate-speaker-tag-after-merging)))
+             (re-search-backward "test")
+             (subed-merge-with-previous)
+             (subed-regenerate-ids)
+             (expect
+              (subed-subtitle-list)
+              :to-equal
+              '((1 1000 2000 "(Alice) This is a test." nil)
+                (2 3000 4000 "(Bob) This is another subtitle." nil))))))
+        (it "keeps different ones."
+          (with-temp-srt-buffer
+           (subed-append-subtitle-list
+            '((1 1000 1500 "(Alice) This is a" nil)
+              (2 1501 2000 "(Alice) test." nil)
+              (3 3000 4000 "(Bob) This is another subtitle." nil)))
+           (let ((subed-subtitle-merged-hook '(subed-remove-duplicate-speaker-tag-after-merging)))
+             (re-search-backward "test")
+             (subed-merge-with-next)
+             (subed-regenerate-ids)
+             (expect
+              (subed-subtitle-list)
+              :to-equal
+              '((1 1000 1500 "(Alice) This is a" nil)
+                (2 1501 4000 "(Alice) test. (Bob) This is another subtitle." nil))))))
+        (it "doesn't do anything when merging into a subtitle that doesn't have a speaker tag."
+          (with-temp-srt-buffer
+           (subed-append-subtitle-list
+            '((1 1000 1500 "(Alice) This is a" nil)
+              (2 1501 2000 "(Alice) test." nil)
+              (3 3000 4000 "This is another subtitle." nil)))
+           (let ((subed-subtitle-merged-hook '(subed-remove-duplicate-speaker-tag-after-merging)))
+             (re-search-backward "test")
+             (subed-merge-with-next)
+             (subed-regenerate-ids)
+             (expect
+              (subed-subtitle-list)
+              :to-equal
+              '((1 1000 1500 "(Alice) This is a" nil)
+                (2 1501 4000 "(Alice) test. This is another subtitle." nil)))))))))
   (describe "Merging a region"
     (it "handles empty buffers."
       (with-temp-srt-buffer
@@ -4311,4 +4391,33 @@ Baz.
               :to-equal
               '((nil 0 999 "This is a test.")
                  (nil 999 1999 "This is another line.")
-                 (nil 1999 2999 "This is a test."))))))
+                 (nil 1999 2999 "This is a test.")))))
+  (describe "Deleting duplicate speakers"
+    (it "works with \"[Speaker 1]: \"."
+      (with-temp-srt-buffer
+       (subed-append-subtitle-list
+        '((1 1000 1500 "[Alice]: This is a" nil)
+          (2 1501 2000 "[Alice]: test." nil)
+          (3 3000 4000 "[Bob]: This is another subtitle." nil)))
+       (goto-char (point-min))
+       (subed-delete-duplicate-speakers)
+       (expect
+        (subed-subtitle-list)
+        :to-equal
+        '((1 1000 1500 "[Alice]: This is a" nil)
+          (2 1501 2000 "test." nil)
+          (3 3000 4000 "[Bob]: This is another subtitle." nil)))))
+    (it "works with \"(speaker 1)\"."
+      (with-temp-srt-buffer
+       (subed-append-subtitle-list
+        '((1 1000 1500 "(Alice) This is a" nil)
+          (2 1501 2000 "(Alice) test." nil)
+          (3 3000 4000 "(Bob) This is another subtitle." nil)))
+       (goto-char (point-min))
+       (subed-delete-duplicate-speakers)
+       (expect
+        (subed-subtitle-list)
+        :to-equal
+        '((1 1000 1500 "(Alice) This is a" nil)
+          (2 1501 2000 "test." nil)
+          (3 3000 4000 "(Bob) This is another subtitle." nil)))))))
